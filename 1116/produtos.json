@@ -1,0 +1,9 @@
+[
+    {
+        "codigo": 1234567,
+        "descricao": "batata chips",
+        "quantidade": 5,
+        "estoque_minimo": 2,
+        "preco": 1.0
+    }
+]
