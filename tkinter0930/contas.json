@@ -3,5 +3,15 @@
         "sal": "27bc33bc6923ffa03f3286100f4f2d59",
         "senha": "1a73f7ea05c03b413940db4325e209c6874441be057a5422566d144dba59be84",
         "saldo": 1000
+    },
+    "mbe": {
+        "sal": "8f9eaaef41e9a0714b80194e4321dd20",
+        "senha": "4d37c150f35c08245e8fe120ebaeab78073ac11529ee0389b3daa817824a0736",
+        "saldo": 937
+    },
+    "onnai": {
+        "sal": "427caeed26590d8fbcffadc82179cbce",
+        "senha": "45022a619f07e4a201f9f2cbf746ded56ce9e05ed17bbb0d0ace94f6f12c55bb",
+        "saldo": 20998
     }
 }

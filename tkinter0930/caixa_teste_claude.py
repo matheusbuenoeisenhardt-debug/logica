@@ -1,5 +1,23 @@
 """
-CAIXA ELETRÔNICO com interface gráfica (Tkinter)
+CAIXA ELETRÔNICO com tela de login (Tkinter)
+Junção de: tela de teste2.py (login) + caixa_eletronico.py (caixa)
+
+COMO EXECUTAR
+    1. Salve este arquivo na pasta logica/tkinter0930.
+    2. A imagem deve estar em logica/tkinter0731/Profile.png.
+    3. No VS Code, abra o terminal (Terminal > New Terminal).
+    4. Confira o Python:      python --version
+    5. Na pasta logica, rode: python tkinter0930/caixa_login.py
+       (ou clique no botão "Run Python File")
+    Não é necessário instalar nada com pip.
+
+SE DER ERRO
+    - "python" não reconhecido: use py (Windows) ou python3 (Mac/Linux).
+    - "No module named tkinter": teste com python -m tkinter.
+    - Imagem não encontrada: veja no terminal os caminhos procurados.
+
+ATENÇÃO
+    O programa lê e altera o contas.json que está na mesma pasta dele.
 
 COMO LER ESTE CÓDIGO
     - Blocos entre aspas triplas explicam uma seção ou função.
@@ -58,20 +76,24 @@ SALDO_INICIAL = 1000
 SAQUES_PROIBIDOS = [11]
 
 # Cor no formato #RRGGBB (vermelho, verde, azul).
-COR_FUNDO = "#A7BCFF"
+# Bege, a mesma cor da tela de teste2.
+COR_FUNDO = "#F5F5DC"
 
 # Locais onde a imagem pode estar, em relação a este programa:
 #   1) na mesma pasta (programa salvo dentro de tkinter0731)
 #   2) na subpasta tkinter0731 (programa salvo um nível acima)
+#   3) na pasta vizinha tkinter0731 (programa salvo, por exemplo,
+#      em tkinter0930). ".." significa "voltar uma pasta".
 # POR QUÊ: caminho relativo funciona em qualquer computador,
 # diferente de um caminho fixo como C:\\Users\\...
 CAMINHOS_IMAGEM = [
     os.path.join(PASTA, "Profile.png"),
     os.path.join(PASTA, "tkinter0731", "Profile.png"),
+    os.path.join(PASTA, "..", "tkinter0731", "Profile.png"),
 ]
 
 # Largura e altura máximas da imagem na tela, em pixels.
-TAMANHO_IMAGEM = 120
+TAMANHO_IMAGEM = 230
 
 # Guarda quem está logado. Texto vazio significa "ninguém".
 # POR QUÊ: saque, depósito e saldo precisam saber de qual conta se trata.
@@ -191,8 +213,10 @@ def carregar_imagem():
         if os.path.exists(caminho):
             try:
                 imagem = tk.PhotoImage(file=caminho)
-            except tk.TclError:
+            except tk.TclError as erro:
                 # TclError: arquivo danificado ou que não é um PNG de verdade.
+                # POR QUÊ mostrar: o terminal informa o motivo da falha.
+                print("Não foi possível abrir a imagem:", erro)
                 return None
 
             # Pega o maior lado para a imagem caber sem distorcer.
@@ -219,72 +243,140 @@ Isso funciona porque elas só são executadas depois que a janela existe.
 """
 
 
-def entrar():
+def ler_login():
     """
-    O QUÊ:   faz o login ou cria uma conta nova.
-    COMO:    lê os campos, procura a conta e confere a senha.
-    POR QUÊ: impedir que alguém acesse a conta de outra pessoa.
+    O QUÊ:   lê os campos de usuário e senha.
+    COMO:    usa get() e strip(); avisa se algum estiver vazio.
+    POR QUÊ: entrar() e registrar() precisam da mesma leitura.
+    DEVOLVE: (conta, senha), ou None se faltar preencher.
     """
-    # global: vamos ALTERAR a variável criada fora da função.
-    global usuario_atual
-
     # get() lê o campo; strip() remove espaços do começo e do fim.
     conta = entrada_conta.get().strip()
     senha = entrada_senha.get().strip()
 
     # Texto vazio conta como falso, então "not conta" = campo vazio.
     if not conta or not senha:
-        messagebox.showerror("Erro", "Preencha tudo.")
-        # return encerra a função aqui.
+        messagebox.showwarning("Aviso", "Preencha todos os campos!")
+        return None
+
+    # Os parênteses criam uma tupla: dois valores devolvidos juntos.
+    return (conta, senha)
+
+
+def limpar_login():
+    """
+    O QUÊ:   apaga os campos de usuário e senha.
+    COMO:    delete do primeiro caractere (0) até o fim (tk.END).
+    POR QUÊ: a senha não deve ficar na tela.
+    """
+    entrada_conta.delete(0, tk.END)
+    entrada_senha.delete(0, tk.END)
+
+
+def registrar():
+    """
+    O QUÊ:   cadastra um usuário novo (botão "Cadastrar").
+    COMO:    confere se o nome está livre e salva a conta com saldo inicial.
+    POR QUÊ: separado do login, como na tela de teste2.
+    """
+    dados = ler_login()
+    if dados is None:
+        return
+    # Separa a tupla em duas variáveis.
+    conta, senha = dados
+
+    # try: o arquivo pode estar corrompido ou bloqueado.
+    try:
+        contas = carregar_contas()
+
+        if conta in contas:
+            messagebox.showerror("Erro", "Usuário já cadastrado.")
+            limpar_login()
+            return
+
+        # 16 bytes aleatórios viram o "sal" desta conta.
+        sal = os.urandom(16).hex()
+
+        # A senha é guardada embaralhada, nunca como texto.
+        contas[conta] = {
+            "sal": sal,
+            "senha": embaralhar_senha(senha, sal),
+            "saldo": SALDO_INICIAL,
+        }
+        salvar_contas(contas)
+    except (OSError, ValueError, KeyError, TypeError):
+        messagebox.showerror("Erro", "Problema no arquivo de contas.")
         return
 
-    # try: tenta executar; se falhar, pula para o except.
-    # POR QUÊ: o arquivo pode estar corrompido ou bloqueado.
+    messagebox.showinfo("Sucesso", "Usuário cadastrado com sucesso!")
+    limpar_login()
+
+
+def entrar():
+    """
+    O QUÊ:   faz o login (botão "Entrar").
+    COMO:    procura o usuário, confere a senha e troca de tela.
+    POR QUÊ: a troca de tela na mesma janela é a do caixa original.
+    """
+    # global: vamos ALTERAR a variável criada fora da função.
+    global usuario_atual
+
+    dados = ler_login()
+    if dados is None:
+        return
+    conta, senha = dados
+
     try:
         contas = carregar_contas()
 
         if conta not in contas:
-            # Pergunta antes de criar, para um erro de digitação
-            # não gerar uma conta sem querer.
-            if not messagebox.askyesno("Nova conta", f"Criar a conta {conta}?"):
-                return
-
-            # 16 bytes aleatórios viram o "sal" desta conta.
-            sal = os.urandom(16).hex()
-
-            # Monta os dados da conta e salva imediatamente.
-            contas[conta] = {
-                "sal": sal,
-                "senha": embaralhar_senha(senha, sal),
-                "saldo": SALDO_INICIAL,
-            }
-            salvar_contas(contas)
-
-        # elif = "senão, se": a conta existe, então confere a senha.
-        # Embaralha o que foi digitado e compara com o código salvo.
-        elif embaralhar_senha(senha, contas[conta]["sal"]) != contas[conta]["senha"]:
-            messagebox.showerror("Erro", "Senha incorreta.")
+            messagebox.showerror("Erro", "Usuário não encontrado.")
             return
 
-    # OSError: falha de arquivo. ValueError: JSON inválido.
-    # KeyError/TypeError: dados em formato inesperado.
+        # Embaralha o que foi digitado e compara com o código salvo.
+        if embaralhar_senha(senha, contas[conta]["sal"]) != contas[conta]["senha"]:
+            messagebox.showerror("Erro", "Senha incorreta.")
+            return
     except (OSError, ValueError, KeyError, TypeError):
         messagebox.showerror("Erro", "Problema no arquivo de contas.")
         return
 
     # Chegou aqui: login aprovado.
     usuario_atual = conta
-
-    # Apaga a senha da tela (do primeiro caractere, 0, até o fim).
-    entrada_senha.delete(0, tk.END)
+    messagebox.showinfo("Sucesso", "Login realizado com sucesso!")
+    limpar_login()
 
     # pack_forget esconde a tela de login; pack mostra o menu.
     tela_login.pack_forget()
+    titulo.config(text="Caixa Eletrônico")
     tela_menu.pack(pady=15)
 
     # f"..." permite colocar variáveis dentro do texto com {}.
     rotulo_conta.config(text=f"Conta: {usuario_atual}")
     mostrar("Escolha no menu.")
+
+
+def encerrar():
+    """
+    O QUÊ:   fecha o programa (botão "Cancelar").
+    COMO:    avisa e destrói a janela principal.
+    POR QUÊ: mantém o comportamento da tela de teste2.
+    """
+    messagebox.showinfo("Encerramento", "Você cancelou o login.")
+    janela.destroy()
+
+
+def mostrar_estado():
+    """
+    O QUÊ:   muda o texto da caixa de marcação.
+    COMO:    lê a variável ligada a ela (1 = marcada, 0 = desmarcada).
+    POR QUÊ: mostra a escolha feita. Ainda NÃO salva o dispositivo.
+    """
+    if lembrar.get():
+        texto = "Desejo lembrar desse dispositivo"
+    else:
+        texto = "Não desejo lembrar desse dispositivo"
+    caixa_lembrar.config(text=texto)
 
 
 def mostrar(mensagem):
@@ -437,7 +529,8 @@ def sair():
         campo.delete(0, tk.END)
 
     tela_menu.pack_forget()
-    tela_login.pack(pady=25)
+    titulo.config(text="Faça seu login")
+    tela_login.pack()
 
     # Coloca o cursor no campo Conta.
     entrada_conta.focus_set()
@@ -482,7 +575,7 @@ command=funcao (sem parênteses) define o que o clique executa.
 
 # Cria a janela principal.
 janela = tk.Tk()
-janela.title("Caixa")
+janela.title("Sistema de Login")
 # Largura x altura, em pixels.
 janela.geometry("520x650")
 # Impede redimensionar, para o desenho não se desorganizar.
@@ -490,18 +583,30 @@ janela.resizable(False, False)
 janela.config(bg=COR_FUNDO)
 
 # Título. bg = cor de fundo; pady = espaço acima e abaixo.
-tk.Label(janela, text="Caixa Eletrônico", font=("Arial", 22, "bold"), bg=COR_FUNDO).pack(pady=20)
+# Guardado em uma variável para o texto mudar após o login.
+titulo = tk.Label(janela, text="Faça seu login", font=("Arial", 22, "bold"), bg=COR_FUNDO)
+titulo.pack(pady=10)
 
 # ---------- Tela de login ----------
 # Um Frame próprio permite esconder a tela inteira de uma vez.
 tela_login = tk.Frame(janela, bg=COR_FUNDO)
-tela_login.pack(pady=25)
+tela_login.pack()
 
 # ---------- Imagem de perfil ----------
 # Fica entre o título e o texto, por ser criada antes dele.
 # POR QUÊ dentro de tela_login: some junto com o login.
 # A variável imagem_perfil mantém a imagem na memória;
 # sem essa referência, o Tkinter pode exibir um espaço vazio.
+
+# ---------- Diagnóstico ----------
+# O QUÊ:   mostra no terminal onde o programa procura a imagem.
+# COMO:    exists devolve True se o arquivo existe e False se não existe.
+# POR QUÊ: ajuda a descobrir por que a imagem não foi encontrada.
+# Depois de resolver o problema, este bloco pode ser apagado.
+print("Programa em:", PASTA)
+for caminho in CAMINHOS_IMAGEM:
+    print(caminho, "->", os.path.exists(caminho))
+
 imagem_perfil = carregar_imagem()
 
 if imagem_perfil is not None:
@@ -510,15 +615,39 @@ else:
     # Avisa na tela, sem impedir o uso do caixa.
     tk.Label(tela_login, text="(Profile.png não encontrada)", bg=COR_FUNDO).pack()
 
-tk.Label(tela_login, text="Informe conta e senha:", bg=COR_FUNDO).pack(pady=10)
-tk.Label(tela_login, text="Conta:", bg=COR_FUNDO).pack()
+# ---------- Campos (visual da tela de teste2) ----------
+tk.Label(tela_login, text="Usuário", bg=COR_FUNDO).pack(pady=(10, 0))
 entrada_conta = tk.Entry(tela_login, width=28)
-entrada_conta.pack(pady=15)
-tk.Label(tela_login, text="Senha:", bg=COR_FUNDO).pack()
-# show="*" esconde os caracteres da senha.
-entrada_senha = tk.Entry(tela_login, show="*", width=28)
+entrada_conta.pack(pady=5)
+
+tk.Label(tela_login, text="Senha", bg=COR_FUNDO).pack()
+# show="•" esconde os caracteres da senha.
+entrada_senha = tk.Entry(tela_login, show="•", width=28)
 entrada_senha.pack(pady=5)
-tk.Button(tela_login, text="Entrar", width=20, command=entrar).pack(pady=35)
+
+# ---------- Botões lado a lado ----------
+botoes_login = tk.Frame(tela_login, bg=COR_FUNDO)
+botoes_login.pack(pady=20)
+# side="left" coloca um botão ao lado do outro.
+tk.Button(botoes_login, text="Entrar", width=12, command=entrar).pack(side="left", padx=5)
+tk.Button(botoes_login, text="Cadastrar", width=12, command=registrar).pack(side="left", padx=5)
+tk.Button(botoes_login, text="Cancelar", width=12, command=encerrar).pack(side="left", padx=5)
+
+# ---------- Parte de baixo ----------
+rodape = tk.Frame(tela_login, bg=COR_FUNDO)
+rodape.pack()
+
+# IntVar guarda o número da caixa de marcação (1 ou 0).
+lembrar = tk.IntVar()
+caixa_lembrar = tk.Checkbutton(rodape, text="(deseja lembrar desse dispositivo?)",
+                               variable=lembrar, command=mostrar_estado,
+                               bg=COR_FUNDO, activebackground=COR_FUNDO)
+# select() deixa a caixa marcada ao abrir.
+caixa_lembrar.select()
+caixa_lembrar.pack(side="left", padx=10)
+
+# Apenas texto: a recuperação de senha ainda não existe.
+tk.Label(rodape, text="Esqueceu a senha?", bg=COR_FUNDO).pack(side="left", padx=10)
 
 # ---------- Tela do menu ----------
 # Não recebe pack agora: só aparece depois do login.
